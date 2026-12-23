@@ -27,7 +27,7 @@ with open(input_path, encoding="utf-8") as f:
                 "text" : p["text"]
             }
         else:
-            current["text"] += " " + p["text"]
+            current["text"] += "\n" + p["text"]
             if p["id"]:
                 current["ids"].append(p["id"])
 
@@ -36,7 +36,7 @@ if current:
 
 with open(output_path, "w", encoding="utf-8") as f:
     for c in chunks:
-        f.write(json.dumps(c, ensure_ascii=False) + " ")
+        f.write(json.dumps(c, ensure_ascii=False) + "\n")
 
 avg_len = sum(len(c["text"]) for c in chunks) / len(chunks)
 print(f"Chunks: {len(chunks)}, avg len: {avg_len}")
