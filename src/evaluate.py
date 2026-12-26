@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 from search import search, chunks 
+from rerank import search_rerank
 
 ROOT = Path(__file__).resolve().parents[1]
 input_path = ROOT / "eval" / "questions.jsonl" 
@@ -29,7 +30,7 @@ if __name__ == "__main__":
         if q["relevant_ids"] == []:
             continue
 
-        results= search(q["question"])
+        results= search_rerank(q["question"])
 
         recall = recall_at_k(results, q["relevant_ids"])
         recalls.append(recall)

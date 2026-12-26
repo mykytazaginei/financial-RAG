@@ -1,8 +1,8 @@
 from sentence_transformers import CrossEncoder
 from search import search, chunks
 
-
 model = CrossEncoder("BAAI/bge-reranker-v2-m3")
+
 def search_rerank(query : str, k = 5):
     candidats = search(query, k=20)
     pairs = []
@@ -10,7 +10,9 @@ def search_rerank(query : str, k = 5):
     
     for idx, _ in candidats:
         chunk = chunks[idx]
-        pairs.append((query, chunk["text"]))
+        title = " > ".join(chunk["section"])
+        text = title + "\n" + chunk["text"]
+        pairs.append((query, text))
 
     scores = model.predict(pairs, convert_to_tensor=True)
     for index in scores.argsort(descending=True)[:k]:
