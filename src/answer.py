@@ -1,5 +1,18 @@
+import json
+import sys
 import ollama
-from search import search, chunks
+from pathlib import Path
+from search import chunks
+from rerank import search_rerank
+
+ROOT = Path(__file__).resolve().parents[1]
+questions_path = ROOT / "eval" / "questions.jsonl"
+
+questions = []
+
+with open(questions_path, encoding="utf-8") as f:
+     for line in f:
+          questions.append(json.loads(line))
 
 def build_context(results: list) -> str:
     blocks = []
@@ -10,8 +23,8 @@ def build_context(results: list) -> str:
     return "\n\n".join(blocks)
 
 
-def ask_rag(question, model: str = "ministral-3:8b") -> None:
-    results = search(question)
+def ask_rag(question, model: str = "ministral-3:8b"):
+    results = search_rerank(question)
 
     context = build_context(results)
 
@@ -39,11 +52,18 @@ def ask_rag(question, model: str = "ministral-3:8b") -> None:
 
     print("Response")
     print(response["message"]["content"])
+
     print("Sources")
+    sources = []
     for rank, (idx, score) in enumerate(results, start=1):
-            chunk = chunks[idx]
-            section = " > ".join(chunk["section"]) if chunk.get("section") else "Without section"
-            print(f"[{rank}] (score: {score:.3f}) {section}")
+        chunk = chunks[idx]
+        section = " > ".join(chunk["section"]) if chunk.get("section") else "Without section"
+        sources.append((chunk["ids"], score, section))
+        print(f"[{rank}] (score: {score:.3f}) {section}")
+
+    return response["message"]["content"], sources
 
 if __name__ == "__main__":
-    ask_rag("Pourquoi la marge brute a-t-elle augmenté en 2025 ?")
+    for q in questions:
+        print(f"{q["id"]} {q["question"]}")
+        response, sources = ask_rag(q["question"])
