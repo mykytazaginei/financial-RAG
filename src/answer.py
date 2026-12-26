@@ -1,20 +1,8 @@
-import json
-import sys
 import ollama
-from pathlib import Path
 from search import chunks
 from rerank import search_rerank
 
-ROOT = Path(__file__).resolve().parents[1]
-questions_path = ROOT / "eval" / "questions.jsonl"
-
-questions = []
-
-with open(questions_path, encoding="utf-8") as f:
-     for line in f:
-          questions.append(json.loads(line))
-
-def build_context(results: list) -> str:
+def build_context(results: list[tuple[int, float]]) -> str:
     blocks = []
     for rank, (idx, _) in enumerate(results, start=1):
         chunk = chunks[idx]
@@ -23,7 +11,8 @@ def build_context(results: list) -> str:
     return "\n\n".join(blocks)
 
 
-def ask_rag(question, model: str = "ministral-3:8b"):
+def ask_rag(question: str, model: str = "ministral-3:8b"
+            ) -> tuple[str, list[tuple[list[str], float, str]], str]:
     results = search_rerank(question)
 
     context = build_context(results)
@@ -61,9 +50,7 @@ def ask_rag(question, model: str = "ministral-3:8b"):
         sources.append((chunk["ids"], score, section))
         print(f"[{rank}] (score: {score:.3f}) {section}")
 
-    return response["message"]["content"], sources
+    return response["message"]["content"], sources, model
 
 if __name__ == "__main__":
-    for q in questions:
-        print(f"{q["id"]} {q["question"]}")
-        response, sources = ask_rag(q["question"])
+        response, sources, model = ask_rag("Comment le cash-flow opérationnel a-t-il évolué en 2025 et pourquoi ?")
