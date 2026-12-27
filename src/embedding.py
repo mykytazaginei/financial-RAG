@@ -17,7 +17,8 @@ for c in chunks:
     texts.append(title + "\n" + c["text"])
 
 model = SentenceTransformer("BAAI/bge-m3") 
+model.max_seq_length = 1024 
 
-document_embeddings = model.encode_document(texts, normalize_embeddings=True, show_progress_bar=True)
+document_embeddings = model.encode_document(texts, batch_size=8, normalize_embeddings=True, show_progress_bar=True)
 
 np.save(output_path, document_embeddings)
