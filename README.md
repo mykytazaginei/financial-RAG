@@ -13,7 +13,7 @@ Current scope: L'Oréal 2025 report, in French.
 | Embedding | `src/embedding.py` | Embeds section path + text with `BAAI/bge-m3`. |
 | Retrieval | `src/search.py` | Cosine similarity search. |
 | Reranking | `src/rerank.py` | Rescores the top 20 candidates with the cross-encoder `BAAI/bge-reranker-v2-m3`. |
-| Generation | `src/answer.py` | Answers with `ministral-3:8b` (Ollama), citing sources. Uses retrieval without reranking for now. |
+| Generation | `src/answer.py` | Answers with `ministral-3:8b` (Ollama), citing sources. Uses the top 5 reranked chunks. |
 
 ## Setup
 
@@ -33,25 +33,48 @@ python src/parse.py
 python src/chunk.py
 python src/embedding.py
 python src/answer.py
-python src/evaluate.py
+python src/evaluate.py      # retrieval metrics
+python src/eval_answers.py  # writes eval/answers.jsonl
 ```
 
 ## Evaluation
 
-`eval/questions.jsonl` holds 15 hand-labelled questions: 12 with an answer in the report and 3 without. Each answerable question lists the ids of the paragraphs that contain the answer. Retrieval metrics are computed on the 12 answerable ones.
+`eval/questions.jsonl` holds 24 hand-written questions in several types: simple, explanation, composite, year trap, calculation, table lookup, false premise and no answer.
+
+### Retrieval
+
+Each question whose answer is in the parsed paragraphs lists the ids of those paragraphs. There are 16 such questions. The other 8 have no paragraph to find (the answer is only in a table, or not in the report) and are left out of the retrieval metrics.
 
 | Retrieval | recall@5 | MRR (top 5) |
 |---|---|---|
-| BGE-M3 | 0.74 | 0.50 |
-| BGE-M3 + reranker | **0.83** | **0.82** |
+| BGE-M3 | 0.75 | 0.51 |
+| BGE-M3 + reranker | **0.81** | **0.80** |
 
-With the reranker, the first relevant chunk is ranked first for 9 questions out of 12, against 3 without it. One question (the dividend) drops from rank 2 to rank 3.
+With the reranker, the first relevant chunk is ranked first for 12 questions out of 16, against 5 without it. One question (the dividend) drops from rank 2 to rank 3.
 
-The set is small: a single question moves recall by up to 8 points, so these numbers are preliminary.
+### Answers
+
+Answers from `ministral-3:8b` with the reranked context, graded by hand.
+
+| Questions | Correctness | Faithfulness |
+|---|---|---|
+| 1-15 (mostly facts stated in the text) | 0.90 | 1.00 |
+| 16-24 (tables, calculations, false premises) | 0.44 | 0.56 |
+| All 24 | **0.73** | **0.83** |
+
+Correctness: 1 = matches the expected answer, 0.5 = partial, 0 = wrong or missing. Faithfulness: 1 = nothing outside the retrieved context, 0 = otherwise.
+
+The harder questions show three weaknesses:
+
+- **Tables.** Facts that are only in tables (headcount, revenue of a Division) are not indexed. The model says it cannot answer.
+- **Calculations.** Lacking the previous year's revenue, the model invented a way to derive it and got it wrong.
+- **False premises.** Asked why a figure rose or fell when it did the opposite, the model partly goes along and adds explanations that the context does not support.
+
+The set is small: a single question moves recall by about 6 points, so these numbers are preliminary.
 
 ## Error analysis
 
-One question finds no relevant chunk in the top 5, with or without reranking.
+Two questions find no relevant chunk in the top 5, with or without reranking: question 7 below and question 23, a false-premise question added later and not analysed yet.
 
 **Question 7: acquisitions paid for in 2025 (asked in English).** The expected chunk is in the cash flow comments.
 
@@ -68,11 +91,11 @@ The reranker puts notes about acquisitions from other years (December 2023, Janu
 
 - One company and one year.
 - Tables are not parsed.
-- Answer quality is not evaluated, only retrieval.
+- Answers are graded by hand, on a small set.
 
 ## Next steps
 
-- Grow the evaluation set.
-- Fix the remaining failing question: test chunk size and hybrid search (BM25 + embeddings).
-- Use the reranker in answer generation.
-- Parse tables and add other companies.
+- Parse tables, so that figures can be looked up and computed with.
+- Make the prompt handle false premises and missing figures.
+- Fix the failing questions: test chunk size and hybrid search (BM25 + embeddings).
+- Add other companies.
